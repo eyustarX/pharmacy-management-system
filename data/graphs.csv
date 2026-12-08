@@ -1,0 +1,34 @@
+type,arg1,arg2,arg3
+SUB,101,102,
+SUB,101,103,
+SUB,102,103,
+SUB,104,114,
+SUB,105,115,
+SUB,108,112,
+CARE,Cold,Benylin Cough Syrup,106
+CARE,Cold,Strepsils Lozenges,109
+CARE,Cold,Vitamin C 1000mg,108
+CARE,Cold,Cetirizine 10mg,111
+CARE,Fever,Panadol 500mg,101
+CARE,Fever,Tylenol 500mg,102
+CARE,Fever,Ibuprofen 400mg,105
+CARE,Fever,Oral Rehydration Salts,113
+CARE,Stomach,Omeprazole 20mg,110
+CARE,Stomach,Oral Rehydration Salts,113
+SUP,1,101,
+SUP,1,102,
+SUP,1,109,
+SUP,1,115,
+SUP,2,103,
+SUP,2,104,
+SUP,2,114,
+SUP,3,105,
+SUP,3,106,
+SUP,3,113,
+SUP,4,107,
+SUP,4,108,
+SUP,4,112,
+SUP,5,110,
+SUP,5,111,
+SUP,2,101,
+SUP,3,102,

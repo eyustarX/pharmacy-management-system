@@ -1,0 +1,16 @@
+id,name,genericName,category,price,supplierId,unitsSold,batches
+101,Panadol 500mg,Paracetamol,Painkillers,4.25,1,42,
+102,Tylenol 500mg,Paracetamol,Painkillers,4.50,1,38,B201:15:20270112;B202:30:20270820
+103,Calpol Syrup,Paracetamol,Painkillers,3.80,2,25,B301:12:20270120;B302:20:20270910
+104,Amoxicillin 500mg,Amoxicillin,Antibiotics,12.50,2,64,B401:5:20260615;B402:25:20270110;B403:40:20271101
+105,Ibuprofen 400mg,Ibuprofen,Painkillers,6.00,3,51,B501:4:20270105;B502:50:20271215
+106,Benylin Cough Syrup,Dextromethorphan,Cold & Flu,8.75,3,29,B601:3:20270415
+107,Azithromycin 250mg,Azithromycin,Antibiotics,16.00,4,19,B701:2:20270518
+108,Vitamin C 1000mg,Ascorbic Acid,Vitamins,9.50,4,73,B801:18:20270125;B802:45:20280201
+109,Strepsils Lozenges,Amylmetacresol,Cold & Flu,5.25,1,33,B901:10:20270118;B902:30:20270901
+110,Omeprazole 20mg,Omeprazole,Digestive,11.00,5,21,B1001:4:20261001;B1002:22:20270630
+111,Cetirizine 10mg,Cetirizine,Cold & Flu,4.00,5,47,B1101:5:20270312
+112,Zinc + D3,Zinc & Cholecalciferol,Vitamins,14.50,4,36,B1201:35:20271010
+113,Oral Rehydration Salts,Electrolytes,Digestive,2.50,3,58,B1301:60:20280115
+114,Augmentin 625mg,Amoxicillin/Clavulanate,Antibiotics,19.00,2,28,B1401:16:20270128
+115,Aspirin 100mg,Acetylsalicylic Acid,Painkillers,3.20,1,44,B1501:40:20270722
