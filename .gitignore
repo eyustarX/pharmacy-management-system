@@ -1,0 +1,16 @@
+# Compiled binaries and object files
+*.exe
+*.o
+*.obj
+*.out
+pharmacy
+
+# IDE / Editor folders
+.vscode/
+.vs/
+.idea/
+*.user
+
+# OS files
+Thumbs.db
+.DS_Store
