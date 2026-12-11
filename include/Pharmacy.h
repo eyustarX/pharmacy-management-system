@@ -125,6 +125,15 @@ struct CareNode {
     std::vector<int> neighborIndices;
 };
 
+struct ReturnRecord {
+    int returnId;
+    int saleId;
+    int date;
+    int medicineId;
+    int quantity;
+    double refundAmount;
+};
+
 // --- Shared Central Pharmacy State ---
 struct PharmacyState {
     // Master lists (kept loaded from CSV)
@@ -151,6 +160,7 @@ struct PharmacyState {
     std::vector<CartItem> activeCart;
     std::vector<CartAction> cartUndoStack; // Stack (LIFO) storage
     int nextSaleId = 5004;
+    std::vector<ReturnRecord> returnHistory;
 };
 
 // ============================================================================
@@ -158,6 +168,10 @@ struct PharmacyState {
 // ============================================================================
 bool loadAllData(PharmacyState& db);
 bool saveAllData(const PharmacyState& db);
+
+void loadReturns(PharmacyState& db);
+bool saveReturns(const PharmacyState& db);
+
 void cleanupMemory(PharmacyState& db);
 
 void rebuildInitialTrees(PharmacyState& db);

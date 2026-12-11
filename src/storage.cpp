@@ -6,6 +6,7 @@
 #include <iostream>
 #include <limits>
 #include <sstream>
+#include <string>
 
 namespace {
 
@@ -188,6 +189,64 @@ void rebuildInitialTrees(PharmacyState& db) {
     }
 }
 
+// If your storage.cpp already has a data-folder constant, use it here
+// instead of the hard-coded path.
+static const std::string RETURNS_FILE_PATH = "data/returns.csv";
+
+void loadReturns(PharmacyState& db) {
+    db.returnHistory.clear();
+    std::ifstream in(RETURNS_FILE_PATH.c_str());
+    if (!in.is_open()) {
+        return;                      // missing file is fine: no returns yet
+    }
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line[line.size() - 1] == '\r') {
+            line.erase(line.size() - 1);
+        }
+        if (line.empty()) continue;
+        if (line.compare(0, 8, "returnId") == 0) continue;   // header row
+
+        std::stringstream ss(line);
+        std::string f[6];
+        int count = 0;
+        while (count < 6 && std::getline(ss, f[count], ',')) {
+            ++count;
+        }
+        if (count < 6) continue;     // malformed row: skip
+
+        try {
+            ReturnRecord r;
+            r.returnId = std::stoi(f[0]);
+            r.saleId = std::stoi(f[1]);
+            r.date = std::stoi(f[2]);
+            r.medicineId = std::stoi(f[3]);
+            r.quantity = std::stoi(f[4]);
+            r.refundAmount = std::stod(f[5]);
+            db.returnHistory.push_back(r);
+        } catch (...) {
+            // skip unreadable row
+        }
+    }
+}
+
+bool saveReturns(const PharmacyState& db) {
+    std::ofstream out(RETURNS_FILE_PATH.c_str());
+    if (!out.is_open()) {
+        std::cout << "Warning: could not write " << RETURNS_FILE_PATH << "\n";
+        return false;
+    }
+    out << "returnId,saleId,date,medicineId,quantity,refundAmount\n";
+    for (size_t i = 0; i < db.returnHistory.size(); ++i) {
+        const ReturnRecord& r = db.returnHistory[i];
+        out << r.returnId << "," << r.saleId << "," << r.date << ","
+            << r.medicineId << "," << r.quantity << "," << std::fixed
+            << std::setprecision(2) << r.refundAmount << "\n";
+    }
+    return true;
+}
+
+
 bool loadAllData(PharmacyState& db) {
     db.medicines.clear();
     db.suppliers.clear();
@@ -353,6 +412,7 @@ bool loadAllData(PharmacyState& db) {
         }
     }
 
+    loadReturns(db);
     rebuildInitialTrees(db);
     return true;
 }
@@ -410,6 +470,11 @@ bool saveAllData(const PharmacyState& db) {
             fout << "\n";
         }
     }
+
+    if (!saveReturns(db)) {
+        return false;
+    }
+
     return true;
 }
 
