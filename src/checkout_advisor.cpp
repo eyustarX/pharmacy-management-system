@@ -202,6 +202,107 @@ void undoLastCartEdit(PharmacyState& db) {
     }
 }
 
+// --- UC-10 Helpers: Batch Min-Heap, Greedy FEFO & Cash Change ---
+
+void pushBatchMinHeap(std::vector<Batch>& heap, const Batch& b) {
+    heap.push_back(b);
+    size_t idx = heap.size() - 1;
+    while (idx > 0) {
+        size_t parent = (idx - 1) / 2;
+        if (heap[idx].expiryDate >= heap[parent].expiryDate) break;
+        Batch tmp = heap[idx];
+        heap[idx] = heap[parent];
+        heap[parent] = tmp;
+        idx = parent;
+    }
+}
+
+Batch popBatchMinHeap(std::vector<Batch>& heap) {
+    Batch top = heap[0];
+    heap[0] = heap.back();
+    heap.pop_back();
+
+    size_t idx = 0;
+    size_t n = heap.size();
+    while (true) {
+        size_t left = 2 * idx + 1;
+        size_t right = 2 * idx + 2;
+        size_t best = idx;
+        if (left < n && heap[left].expiryDate < heap[best].expiryDate) best = left;
+        if (right < n && heap[right].expiryDate < heap[best].expiryDate) best = right;
+        if (best == idx) break;
+        Batch tmp = heap[idx];
+        heap[idx] = heap[best];
+        heap[best] = tmp;
+        idx = best;
+    }
+    return top;
+}
+
+int validStockCount(const Medicine& med, int today) {
+    int sum = 0;
+    for (size_t i = 0; i < med.batches.size(); ++i) {
+        if (med.batches[i].quantity > 0 && med.batches[i].expiryDate >= today) {
+            sum += med.batches[i].quantity;
+        }
+    }
+    return sum;
+}
+
+void dispenseFEFO(Medicine& med, int qtyNeeded, int today) {
+    std::vector<Batch> heap;
+    for (size_t i = 0; i < med.batches.size(); ++i) {
+        pushBatchMinHeap(heap, med.batches[i]);
+    }
+
+    std::vector<Batch> remaining;
+    int need = qtyNeeded;
+    while (!heap.empty()) {
+        Batch b = popBatchMinHeap(heap);
+        if (need > 0 && b.expiryDate >= today && b.quantity > 0) {
+            int take = (need < b.quantity) ? need : b.quantity;
+            b.quantity -= take;
+            need -= take;
+            std::cout << "    Batch " << b.batchId << " (exp " << b.expiryDate
+                      << "): -" << take << " units\n";
+        }
+        if (b.quantity > 0) remaining.push_back(b);
+    }
+
+    med.batches = remaining;
+    recomputeTotalStock(med);
+    med.unitsSold += qtyNeeded;
+}
+
+void printGreedyChange(double cashPaid, double total) {
+    long long cents = static_cast<long long>((cashPaid - total) * 100.0 + 0.5);
+    std::cout << "Change Due: $" << std::fixed << std::setprecision(2) << (cents / 100.0) << "\n";
+    if (cents <= 0) {
+        std::cout << "  Exact payment (no change).\n";
+        return;
+    }
+    const int denoms[] = {10000, 5000, 2000, 1000, 500, 100, 25, 10, 5, 1};
+    const char* labels[] = {"$100", "$50", "$20", "$10", "$5", "$1", "$0.25", "$0.10", "$0.05", "$0.01"};
+    for (int i = 0; i < 10 && cents > 0; ++i) {
+        long long count = cents / denoms[i];
+        if (count > 0) {
+            cents %= denoms[i];
+            std::cout << "  " << labels[i] << " x " << count << "\n";
+        }
+    }
+}
+
+void updateDailySales(std::vector<DailySale>& dailySales, int today, double total, int units) {
+    for (size_t i = 0; i < dailySales.size(); ++i) {
+        if (dailySales[i].date == today) {
+            dailySales[i].revenue += total;
+            dailySales[i].unitsSold += units;
+            return;
+        }
+    }
+    dailySales.push_back({today, total, units});
+}
+
 } // namespace
 
 void uc09_customerQueueAndCartUndo(PharmacyState& db) {
@@ -234,12 +335,88 @@ void uc09_customerQueueAndCartUndo(PharmacyState& db) {
 }
 
 void uc10_recordSaleFEFOAndChange(PharmacyState& db) {
-    (void)db;
-    std::cout << "\n[UC-10] Record Sale, FEFO Dispensing & Change — TODO (eyustarX)\n";
-    std::cout << "Algorithms to implement:\n";
-    std::cout << "  1. Min-Heap Priority Queue on medicine batches ordered by expiryDate.\n";
-    std::cout << "  2. Greedy FEFO deduction across earliest valid batches (skipping expired).\n";
-    std::cout << "  3. Save SaleRecord to db.salesHistory, update db.dailySales, compute Greedy cash change.\n";
+    if (db.activeCart.empty()) {
+        std::cout << "\n[UC-10] Active cart is empty. Add items to check out (0 to finish):\n";
+        while (true) {
+            int medId = readInt("Medicine ID (0 to finish): ");
+            if (medId == 0) break;
+            int medIdx = findMedicineIndexByIdLinear(db, medId);
+            if (medIdx < 0) {
+                std::cout << "Medicine ID " << medId << " not found.\n";
+                continue;
+            }
+            int qty = readInt("Quantity: ");
+            if (qty <= 0) {
+                std::cout << "Quantity must be positive.\n";
+                continue;
+            }
+            const Medicine& m = db.medicines[medIdx];
+            addOrMergeCartItem(db.activeCart, {m.id, m.name, qty, m.price});
+        }
+        if (db.activeCart.empty()) return;
+    }
+
+    int today = getTodayDateYYYYMMDD();
+    double total = 0.0;
+    int totalUnits = 0;
+
+    for (size_t i = 0; i < db.activeCart.size(); ++i) {
+        const CartItem& c = db.activeCart[i];
+        int medIdx = findMedicineIndexByIdLinear(db, c.medicineId);
+        if (medIdx < 0) {
+            std::cout << "Checkout aborted: Medicine ID " << c.medicineId << " not found.\n";
+            return;
+        }
+        int valid = validStockCount(db.medicines[medIdx], today);
+        if (c.quantity > valid) {
+            std::cout << "Checkout aborted: Insufficient non-expired stock for "
+                      << db.medicines[medIdx].name << " (Valid: " << valid
+                      << ", Requested: " << c.quantity << ").\n";
+            return;
+        }
+        total += c.quantity * c.unitPrice;
+        totalUnits += c.quantity;
+    }
+
+    viewCart(db);
+    std::cout << "Total Payable: $" << std::fixed << std::setprecision(2) << total << "\n";
+
+    double cashPaid = 0.0;
+    while (true) {
+        cashPaid = readDouble("Cash tendered ($0 to cancel): $");
+        if (cashPaid == 0.0) {
+            std::cout << "Checkout cancelled.\n";
+            return;
+        }
+        if (cashPaid + 1e-9 >= total) break;
+        std::cout << "Insufficient payment. Total is $" << std::fixed << std::setprecision(2) << total << ".\n";
+    }
+
+    SaleRecord rec;
+    rec.saleId = db.nextSaleId++;
+    rec.date = today;
+    rec.customerName = db.activeCustomer;
+    rec.totalAmount = total;
+    rec.refunded = false;
+
+    std::cout << "\nDispensing (FEFO):\n";
+    for (size_t i = 0; i < db.activeCart.size(); ++i) {
+        const CartItem& c = db.activeCart[i];
+        int medIdx = findMedicineIndexByIdLinear(db, c.medicineId);
+        std::cout << "  " << c.medicineName << " x" << c.quantity << ":\n";
+        dispenseFEFO(db.medicines[medIdx], c.quantity, today);
+        rec.items.push_back({c.medicineId, c.medicineName, c.quantity, c.unitPrice, c.quantity * c.unitPrice});
+    }
+
+    db.salesHistory.push_back(rec);
+    updateDailySales(db.dailySales, today, total, totalUnits);
+
+    std::cout << "\nSale #" << rec.saleId << " recorded for " << rec.customerName << ".\n";
+    printGreedyChange(cashPaid, total);
+
+    db.activeCart.clear();
+    db.cartUndoStack.clear();
+    db.activeCustomer = "Walk-in Customer";
 }
 
 void uc12_substitutesAndCareExplorer(const PharmacyState& db) {
