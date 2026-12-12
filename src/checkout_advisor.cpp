@@ -7,6 +7,7 @@ using namespace std;
 
 namespace {
 
+// Manual binary heap (sift-up / sift-down) shared by Max-Heap and Min-Heap.
 template <typename T, typename Less>
 void pushHeap(vector<T>& h, const T& val, Less higher) {
     h.push_back(val);
@@ -41,6 +42,7 @@ T popHeap(vector<T>& h, Less higher) {
 }
 
 bool higherOrder(const CustomerOrder& a, const CustomerOrder& b) {
+    // Higher priority first; earlier arrivalOrder breaks ties (FIFO).
     return a.priority != b.priority ? a.priority > b.priority : a.arrivalOrder < b.arrivalOrder;
 }
 
@@ -99,6 +101,7 @@ void dispenseFEFO(Medicine& med, int qty, int today) {
     }
     vector<Batch> remaining;
     int need = qty;
+    // Greedy FEFO: pop earliest-expiry batches first, keeping expired/unspent stock.
     while (!heap.empty()) {
         Batch b = popHeap(heap, earlierBatch);
         if (need > 0 && b.expiryDate >= today && b.quantity > 0) {
@@ -115,6 +118,7 @@ void dispenseFEFO(Medicine& med, int qty, int today) {
 }
 
 void printChange(double paid, double total) {
+    // Convert to integer cents (+0.5 rounding) to avoid floating-point drift.
     long long cents = static_cast<long long>((paid - total) * 100.0 + 0.5);
     cout << "Change Due: $" << fixed << setprecision(2) << (cents / 100.0) << "\n";
     if (cents <= 0) {
@@ -260,6 +264,7 @@ void uc09_customerQueueAndCartUndo(PharmacyState& db) {
             cout << "Removed " << rem.medicineName << " (x" << rem.quantity << ") from cart.\n";
         } else if (ch == 6) {
             if (db.cartUndoStack.empty()) { cout << "Nothing to undo.\n"; continue; }
+            // Manual LIFO stack undo using back() / pop_back().
             CartAction act = db.cartUndoStack.back();
             db.cartUndoStack.pop_back();
             if (act.actionType == "ADD") {
@@ -356,6 +361,7 @@ void uc12_substitutesAndCareExplorer(const PharmacyState& db) {
             int startIdx = findSubIdx(db.substituteGraph, medId);
             if (startIdx < 0) { cout << "No substitute links found.\n"; continue; }
             vector<bool> vis(db.substituteGraph.size(), false);
+            // Manual BFS queue using a vector and advancing head index.
             vector<int> bfsQ{startIdx};
             vis[startIdx] = true;
             int found = 0;
@@ -393,6 +399,7 @@ void uc12_substitutesAndCareExplorer(const PharmacyState& db) {
             vector<bool> vis(db.symptomCareGraph.size(), false);
             int found = 0;
             cout << "Companion care items for " << db.symptomCareGraph[startIdx].label << " (DFS):\n";
+            // Recursive DFS over symptomCareGraph to find companion care items.
             dfsCare(db, startIdx, startIdx, vis, found);
             if (found == 0) cout << "  No companion items found.\n";
         } else {
