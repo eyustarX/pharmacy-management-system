@@ -1,4 +1,5 @@
 #include "../include/Pharmacy.h"
+#include <cctype>
 #include <iomanip>
 #include <iostream>
 
@@ -303,6 +304,149 @@ void updateDailySales(std::vector<DailySale>& dailySales, int today, double tota
     dailySales.push_back({today, total, units});
 }
 
+// --- UC-12 Helpers: Substitute Graph (BFS) & Care Graph (DFS) ---
+
+int findSubNodeIndex(const std::vector<GraphAdjNode>& graph, int medId) {
+    for (size_t i = 0; i < graph.size(); ++i) {
+        if (graph[i].id == medId) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+bool iequals(const std::string& a, const std::string& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i) {
+        if (std::tolower(static_cast<unsigned char>(a[i])) !=
+            std::tolower(static_cast<unsigned char>(b[i]))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+int findCareNodeIndex(const std::vector<CareNode>& graph, const std::string& query) {
+    for (size_t i = 0; i < graph.size(); ++i) {
+        if (iequals(graph[i].label, query)) return static_cast<int>(i);
+    }
+    bool allDigits = !query.empty();
+    for (size_t i = 0; i < query.size(); ++i) {
+        if (!std::isdigit(static_cast<unsigned char>(query[i]))) {
+            allDigits = false;
+            break;
+        }
+    }
+    if (allDigits) {
+        int medId = std::stoi(query);
+        for (size_t i = 0; i < graph.size(); ++i) {
+            if (graph[i].medicineId == medId) return static_cast<int>(i);
+        }
+    }
+    return -1;
+}
+
+void searchSubstitutesBFS(const PharmacyState& db) {
+    int medId = readInt("Medicine ID: ");
+    int medIdx = findMedicineIndexByIdLinear(db, medId);
+    if (medIdx < 0) {
+        std::cout << "Medicine ID " << medId << " not found.\n";
+        return;
+    }
+    const Medicine& req = db.medicines[medIdx];
+    std::cout << req.name << " - Current stock: " << req.totalStock << "\n";
+
+    int startIdx = findSubNodeIndex(db.substituteGraph, medId);
+    if (startIdx < 0) {
+        std::cout << "No substitute links found.\n";
+        return;
+    }
+
+    std::vector<bool> visited(db.substituteGraph.size(), false);
+    std::vector<int> queue;
+    size_t head = 0;
+    visited[startIdx] = true;
+    queue.push_back(startIdx);
+
+    int found = 0;
+    std::cout << "Available substitutes (BFS):\n";
+    while (head < queue.size()) {
+        int cur = queue[head++];
+        const GraphAdjNode& node = db.substituteGraph[cur];
+        if (node.id != medId) {
+            int altIdx = findMedicineIndexByIdLinear(db, node.id);
+            if (altIdx >= 0 && db.medicines[altIdx].totalStock > 0) {
+                const Medicine& alt = db.medicines[altIdx];
+                std::cout << "  [" << alt.id << "] " << alt.name
+                          << " (" << alt.genericName << ") | $"
+                          << std::fixed << std::setprecision(2) << alt.price
+                          << " | Stock: " << alt.totalStock << "\n";
+                ++found;
+            }
+        }
+        for (size_t i = 0; i < node.neighborIds.size(); ++i) {
+            int nbIdx = findSubNodeIndex(db.substituteGraph, node.neighborIds[i]);
+            if (nbIdx >= 0 && !visited[nbIdx]) {
+                visited[nbIdx] = true;
+                queue.push_back(nbIdx);
+            }
+        }
+    }
+    if (found == 0) std::cout << "  No in-stock substitutes found.\n";
+}
+
+void dfsCareExplore(const PharmacyState& db, int nodeIdx, int startIdx,
+                    std::vector<bool>& visited, int& count) {
+    visited[nodeIdx] = true;
+    const CareNode& node = db.symptomCareGraph[nodeIdx];
+    if (nodeIdx != startIdx) {
+        if (node.medicineId < 0) {
+            std::cout << "  [Related Symptom: " << node.label << "]\n";
+        } else {
+            int mIdx = findMedicineIndexByIdLinear(db, node.medicineId);
+            if (mIdx >= 0) {
+                const Medicine& m = db.medicines[mIdx];
+                std::cout << "  - [" << m.id << "] " << m.name << " | $"
+                          << std::fixed << std::setprecision(2) << m.price
+                          << " | Stock: " << m.totalStock << "\n";
+            } else {
+                std::cout << "  - " << node.label << "\n";
+            }
+            ++count;
+        }
+    }
+    for (size_t i = 0; i < node.neighborIndices.size(); ++i) {
+        int nb = node.neighborIndices[i];
+        if (!visited[nb]) {
+            dfsCareExplore(db, nb, startIdx, visited, count);
+        }
+    }
+}
+
+void exploreSymptomCareDFS(const PharmacyState& db) {
+    std::cout << "Symptoms: ";
+    bool first = true;
+    for (size_t i = 0; i < db.symptomCareGraph.size(); ++i) {
+        if (db.symptomCareGraph[i].medicineId < 0) {
+            if (!first) std::cout << ", ";
+            std::cout << db.symptomCareGraph[i].label;
+            first = false;
+        }
+    }
+    std::cout << "\n";
+
+    std::string query = readLine("Enter symptom, medicine name, or ID: ");
+    int startIdx = findCareNodeIndex(db.symptomCareGraph, query);
+    if (startIdx < 0) {
+        std::cout << "No care graph match for \"" << query << "\".\n";
+        return;
+    }
+
+    std::vector<bool> visited(db.symptomCareGraph.size(), false);
+    int count = 0;
+    std::cout << "Companion care items for " << db.symptomCareGraph[startIdx].label << " (DFS):\n";
+    dfsCareExplore(db, startIdx, startIdx, visited, count);
+    if (count == 0) std::cout << "  No companion items found.\n";
+}
+
 } // namespace
 
 void uc09_customerQueueAndCartUndo(PharmacyState& db) {
@@ -420,9 +564,17 @@ void uc10_recordSaleFEFOAndChange(PharmacyState& db) {
 }
 
 void uc12_substitutesAndCareExplorer(const PharmacyState& db) {
-    (void)db;
-    std::cout << "\n[UC-12] Out-of-Stock Substitutes & Care Explorer — TODO (eyustarX)\n";
-    std::cout << "Algorithms to implement:\n";
-    std::cout << "  1. Breadth-First Search (BFS) on db.substituteGraph when a medicine has 0 stock.\n";
-    std::cout << "  2. Depth-First Search (DFS) on db.symptomCareGraph to list companion-care items.\n";
+    while (true) {
+        std::cout << "\n--- [UC-12] SUBSTITUTES & CARE ADVISOR ---\n"
+                  << "  1. Find Out-of-Stock Substitutes (BFS)\n"
+                  << "  2. Companion Care Explorer (DFS)\n"
+                  << "  0. Back\n";
+        int ch = readInt("Choose: ");
+        if (ch == 0) return;
+        switch (ch) {
+            case 1: searchSubstitutesBFS(db); break;
+            case 2: exploreSymptomCareDFS(db); break;
+            default: std::cout << "Invalid option.\n"; break;
+        }
+    }
 }
