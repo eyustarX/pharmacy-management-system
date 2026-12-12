@@ -1,4 +1,5 @@
 #include "../include/Pharmacy.h"
+#include <iomanip>
 #include <iostream>
 
 // ============================================================================
@@ -6,12 +7,230 @@
 // Issues: #1 [UC-09], #7 [UC-10], #3 [UC-12]
 // ============================================================================
 
+namespace {
+
+// --- UC-09 Helpers: Manual Max-Heap (Priority Queue) & Cart/Stack ---
+
+bool higherPriority(const CustomerOrder& a, const CustomerOrder& b) {
+    if (a.priority != b.priority) return a.priority > b.priority;
+    return a.arrivalOrder < b.arrivalOrder; // FIFO tie-breaker within same priority
+}
+
+const char* priorityLabel(int p) {
+    if (p == 3) return "Urgent";
+    if (p == 2) return "Senior";
+    return "Regular";
+}
+
+void pushCustomerHeap(std::vector<CustomerOrder>& heap, const CustomerOrder& order) {
+    heap.push_back(order);
+    size_t idx = heap.size() - 1;
+    while (idx > 0) {
+        size_t parent = (idx - 1) / 2;
+        if (!higherPriority(heap[idx], heap[parent])) break;
+        CustomerOrder tmp = heap[idx];
+        heap[idx] = heap[parent];
+        heap[parent] = tmp;
+        idx = parent;
+    }
+}
+
+CustomerOrder popCustomerHeap(std::vector<CustomerOrder>& heap) {
+    CustomerOrder top = heap[0];
+    heap[0] = heap.back();
+    heap.pop_back();
+
+    size_t idx = 0;
+    size_t n = heap.size();
+    while (true) {
+        size_t left = 2 * idx + 1;
+        size_t right = 2 * idx + 2;
+        size_t best = idx;
+        if (left < n && higherPriority(heap[left], heap[best])) best = left;
+        if (right < n && higherPriority(heap[right], heap[best])) best = right;
+        if (best == idx) break;
+        CustomerOrder tmp = heap[idx];
+        heap[idx] = heap[best];
+        heap[best] = tmp;
+        idx = best;
+    }
+    return top;
+}
+
+int findCartItemIndex(const std::vector<CartItem>& cart, int medId) {
+    for (size_t i = 0; i < cart.size(); ++i) {
+        if (cart[i].medicineId == medId) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+void addOrMergeCartItem(std::vector<CartItem>& cart, const CartItem& item) {
+    int idx = findCartItemIndex(cart, item.medicineId);
+    if (idx >= 0) {
+        cart[idx].quantity += item.quantity;
+    } else {
+        cart.push_back(item);
+    }
+}
+
+void viewQueue(const PharmacyState& db) {
+    if (db.customerQueue.empty()) {
+        std::cout << "Customer queue is empty.\n";
+        return;
+    }
+    // Pop from a local copy so we display exact serve order without mutating db.
+    std::vector<CustomerOrder> copy = db.customerQueue;
+    std::cout << "\nWaiting Customers (Serve Order):\n";
+    int pos = 1;
+    while (!copy.empty()) {
+        CustomerOrder c = popCustomerHeap(copy);
+        std::cout << "  " << pos++ << ". " << c.customerName
+                  << " [" << priorityLabel(c.priority) << ", #" << c.arrivalOrder << "]\n";
+    }
+}
+
+void viewCart(const PharmacyState& db) {
+    std::cout << "\nCart for " << db.activeCustomer << ":\n";
+    if (db.activeCart.empty()) {
+        std::cout << "  (empty)\n";
+        return;
+    }
+    double total = 0.0;
+    for (size_t i = 0; i < db.activeCart.size(); ++i) {
+        const CartItem& c = db.activeCart[i];
+        double sub = c.quantity * c.unitPrice;
+        total += sub;
+        std::cout << "  [" << c.medicineId << "] " << c.medicineName
+                  << " x" << c.quantity << " @ $" << std::fixed << std::setprecision(2)
+                  << c.unitPrice << " = $" << sub << "\n";
+    }
+    std::cout << "  Subtotal: $" << std::fixed << std::setprecision(2) << total << "\n";
+}
+
+void enqueueCustomer(PharmacyState& db) {
+    std::string name = readLine("Customer name: ");
+    if (name.empty()) {
+        std::cout << "Customer name cannot be empty.\n";
+        return;
+    }
+    int prio = readInt("Priority (3=Urgent, 2=Senior, 1=Regular): ");
+    if (prio < 1 || prio > 3) {
+        std::cout << "Invalid priority. Use 1, 2, or 3.\n";
+        return;
+    }
+    CustomerOrder order{name, prio, db.nextArrivalOrder++};
+    pushCustomerHeap(db.customerQueue, order);
+    std::cout << "Added " << name << " (" << priorityLabel(prio) << ") to queue.\n";
+}
+
+void serveNextCustomer(PharmacyState& db) {
+    if (db.customerQueue.empty()) {
+        std::cout << "No customers waiting in queue.\n";
+        return;
+    }
+    CustomerOrder next = popCustomerHeap(db.customerQueue);
+    db.activeCustomer = next.customerName;
+    db.activeCart.clear();
+    db.cartUndoStack.clear();
+    std::cout << "Now serving: " << next.customerName
+              << " [" << priorityLabel(next.priority) << "] (cart reset for new customer).\n";
+}
+
+void addItemToCart(PharmacyState& db) {
+    int medId = readInt("Medicine ID to add: ");
+    int medIdx = findMedicineIndexByIdLinear(db, medId);
+    if (medIdx < 0) {
+        std::cout << "Medicine ID " << medId << " not found.\n";
+        return;
+    }
+    const Medicine& med = db.medicines[medIdx];
+    int qty = readInt("Quantity: ");
+    if (qty <= 0) {
+        std::cout << "Quantity must be positive.\n";
+        return;
+    }
+    int cartIdx = findCartItemIndex(db.activeCart, medId);
+    int alreadyInCart = (cartIdx >= 0) ? db.activeCart[cartIdx].quantity : 0;
+    if (alreadyInCart + qty > med.totalStock) {
+        std::cout << "Insufficient stock for " << med.name
+                  << " (Available: " << med.totalStock << ", In cart: " << alreadyInCart << ").\n";
+        return;
+    }
+    CartItem item{med.id, med.name, qty, med.price};
+    addOrMergeCartItem(db.activeCart, item);
+    db.cartUndoStack.push_back({"ADD", item});
+    std::cout << "Added " << qty << " x " << med.name << " to cart.\n";
+}
+
+void removeItemFromCart(PharmacyState& db) {
+    if (db.activeCart.empty()) {
+        std::cout << "Cart is already empty.\n";
+        return;
+    }
+    int medId = readInt("Medicine ID to remove from cart: ");
+    int cartIdx = findCartItemIndex(db.activeCart, medId);
+    if (cartIdx < 0) {
+        std::cout << "Medicine ID " << medId << " is not in the active cart.\n";
+        return;
+    }
+    CartItem removed = db.activeCart[cartIdx];
+    db.activeCart.erase(db.activeCart.begin() + cartIdx);
+    db.cartUndoStack.push_back({"REMOVE", removed});
+    std::cout << "Removed " << removed.medicineName << " (x" << removed.quantity << ") from cart.\n";
+}
+
+void undoLastCartEdit(PharmacyState& db) {
+    if (db.cartUndoStack.empty()) {
+        std::cout << "Nothing to undo.\n";
+        return;
+    }
+    CartAction last = db.cartUndoStack.back();
+    db.cartUndoStack.pop_back();
+
+    if (last.actionType == "ADD") {
+        int cartIdx = findCartItemIndex(db.activeCart, last.item.medicineId);
+        if (cartIdx >= 0) {
+            db.activeCart[cartIdx].quantity -= last.item.quantity;
+            if (db.activeCart[cartIdx].quantity <= 0) {
+                db.activeCart.erase(db.activeCart.begin() + cartIdx);
+            }
+        }
+        std::cout << "Undid ADD: -" << last.item.quantity << " x " << last.item.medicineName << ".\n";
+    } else if (last.actionType == "REMOVE") {
+        addOrMergeCartItem(db.activeCart, last.item);
+        std::cout << "Undid REMOVE: restored " << last.item.quantity << " x " << last.item.medicineName << ".\n";
+    }
+}
+
+} // namespace
+
 void uc09_customerQueueAndCartUndo(PharmacyState& db) {
-    (void)db;
-    std::cout << "\n[UC-09] Urgent Customer Queue & Cart Undo — TODO (eyustarX)\n";
-    std::cout << "Algorithms to implement:\n";
-    std::cout << "  1. Priority Queue (Max-Heap) on db.customerQueue (priority 3 > 2 > 1, FIFO tie-break).\n";
-    std::cout << "  2. LIFO Stack on db.cartUndoStack (push/pop) to undo last item added/removed from db.activeCart.\n";
+    while (true) {
+        std::cout << "\n--- [UC-09] QUEUE & CART UNDO (Active: " << db.activeCustomer
+                  << " | Queue: " << db.customerQueue.size()
+                  << " | Cart: " << db.activeCart.size()
+                  << " | Undo: " << db.cartUndoStack.size() << ") ---\n"
+                  << "  1. Add Customer to Queue\n"
+                  << "  2. Serve Next Customer (Max-Heap)\n"
+                  << "  3. View Waiting Queue\n"
+                  << "  4. Add Item to Cart\n"
+                  << "  5. Remove Item from Cart\n"
+                  << "  6. Undo Last Cart Edit (LIFO Stack)\n"
+                  << "  7. View Active Cart\n"
+                  << "  0. Back\n";
+        int ch = readInt("Choose: ");
+        if (ch == 0) return;
+        switch (ch) {
+            case 1: enqueueCustomer(db); break;
+            case 2: serveNextCustomer(db); break;
+            case 3: viewQueue(db); break;
+            case 4: addItemToCart(db); break;
+            case 5: removeItemFromCart(db); break;
+            case 6: undoLastCartEdit(db); break;
+            case 7: viewCart(db); break;
+            default: std::cout << "Invalid option.\n"; break;
+        }
+    }
 }
 
 void uc10_recordSaleFEFOAndChange(PharmacyState& db) {
