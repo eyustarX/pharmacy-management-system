@@ -206,7 +206,7 @@ void dfsCare(const PharmacyState& db, int idx, int startIdx, vector<bool>& vis, 
 
 void uc09_customerQueueAndCartUndo(PharmacyState& db) {
     while (true) {
-        cout << "\n--- [UC-09] QUEUE & CART UNDO (Active: " << db.activeCustomer
+        cout << "\n--- QUEUE & CART UNDO (Active: " << db.activeCustomer
              << " | Queue: " << db.customerQueue.size() << " | Cart: " << db.activeCart.size()
              << " | Undo: " << db.cartUndoStack.size() << ") ---\n"
              << "  1. Add Customer to Queue\n  2. Serve Next Customer (Max-Heap)\n"
@@ -288,7 +288,7 @@ void uc09_customerQueueAndCartUndo(PharmacyState& db) {
 
 void uc10_recordSaleFEFOAndChange(PharmacyState& db) {
     if (db.activeCart.empty()) {
-        cout << "\n[UC-10] Active cart is empty. Add items to check out (0 to finish):\n";
+        cout << "\nActive cart is empty. Add items to check out (0 to finish):\n";
         while (true) {
             int medId = readInt("Medicine ID (0 to finish): ");
             if (medId == 0) break;
@@ -349,7 +349,7 @@ void uc10_recordSaleFEFOAndChange(PharmacyState& db) {
 
 void uc12_substitutesAndCareExplorer(const PharmacyState& db) {
     while (true) {
-        cout << "\n--- [UC-12] SUBSTITUTES & CARE ADVISOR ---\n"
+        cout << "\n--- SUBSTITUTES & CARE ADVISOR ---\n"
              << "  1. Find Out-of-Stock Substitutes (BFS)\n  2. Companion Care Explorer (DFS)\n  0. Back\n";
         int ch = readInt("Choose: ");
         if (ch == 0) return;

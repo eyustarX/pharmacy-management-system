@@ -19,11 +19,11 @@ void showQuickPreview(const PharmacyState& db) {
 void medicineMenu(PharmacyState& db) {
     while (true) {
         std::cout << "\n--- MEDICINE RECORDS & SEARCH ---\n"
-                  << "  1. [UC-01] Add New Medicine\n"
-                  << "  2. [UC-02] Update Medicine\n"
-                  << "  3. [UC-03] Delete Medicine\n"
-                  << "  4. [UC-04] Search by ID/Name & Price Range Filter\n"
-                  << "  5. [UC-05] Browse A-Z & Medical Categories\n"
+                  << "  1. Add New Medicine\n"
+                  << "  2. Update Medicine\n"
+                  << "  3. Delete Medicine\n"
+                  << "  4. Search by ID/Name & Price Range Filter\n"
+                  << "  5. Browse A-Z & Medical Categories\n"
                   << "  0. Back\n";
         int ch = readInt("Choose: ");
         if (ch == 0) return;
@@ -41,9 +41,9 @@ void medicineMenu(PharmacyState& db) {
 void stockMenu(PharmacyState& db) {
     while (true) {
         std::cout << "\n--- STOCK & EXPIRY CONTROL ---\n"
-                  << "  1. [UC-06] Adjust Stock & Merge Supplier Shipment\n"
-                  << "  2. [UC-07] Low-Stock Reorder Alert (Top-K)\n"
-                  << "  3. [UC-08] Expiry Tracking, Quarantine & 30-Day Spike\n"
+                  << "  1. Adjust Stock & Merge Supplier Shipment\n"
+                  << "  2. Low-Stock Reorder Alert (Top-K)\n"
+                  << "  3. Expiry Tracking, Quarantine & 30-Day Spike\n"
                   << "  0. Back\n";
         int ch = readInt("Choose: ");
         if (ch == 0) return;
@@ -59,11 +59,11 @@ void stockMenu(PharmacyState& db) {
 void checkoutMenu(PharmacyState& db) {
     while (true) {
         std::cout << "\n--- CHECKOUT, ADVISOR & RETURNS ---\n"
-                  << "  1. [UC-09] Urgent Customer Queue & Cart Undo\n"
-                  << "  2. [UC-10] Checkout, FEFO Dispensing & Cash Change\n"
-                  << "  3. [UC-11] 2-Item Budget Combo & Prescription Check\n"
-                  << "  4. [UC-12] Out-of-Stock Substitutes & Care Explorer\n"
-                  << "  5. [UC-17] Process Return & Refund\n"
+                  << "  1. Urgent Customer Queue & Cart Undo\n"
+                  << "  2. Checkout, FEFO Dispensing & Cash Change\n"
+                  << "  3. 2-Item Budget Combo & Prescription Check\n"
+                  << "  4. Out-of-Stock Substitutes & Care Explorer\n"
+                  << "  5. Process Return & Refund\n"
                   << "  0. Back\n";
         int ch = readInt("Choose: ");
         if (ch == 0) return;
@@ -81,9 +81,9 @@ void checkoutMenu(PharmacyState& db) {
 void supplierMenu(PharmacyState& db) {
     while (true) {
         std::cout << "\n--- SUPPLIER MANAGEMENT ---\n"
-                  << "  1. [UC-13] Manage Suppliers (Add/Update/Delete/Search)\n"
-                  << "  2. [UC-14] Supplier-to-Medicine Network Lookup\n"
-                  << "  3. [UC-18] Budget-Aware Restock Order Planner\n"
+                  << "  1. Manage Suppliers (Add/Update/Delete/Search)\n"
+                  << "  2. Supplier-to-Medicine Network Lookup\n"
+                  << "  3. Budget-Aware Restock Order Planner\n"
                   << "  0. Back\n";
         int ch = readInt("Choose: ");
         if (ch == 0) return;
@@ -99,8 +99,8 @@ void supplierMenu(PharmacyState& db) {
 void reportsMenu(const PharmacyState& db) {
     while (true) {
         std::cout << "\n--- STOCK & SALES REPORTS ---\n"
-                  << "  1. [UC-15] Stock/Sales Summary & 4-Sort Benchmark\n"
-                  << "  2. [UC-16] Sales Trends (Sliding Window & Prefix Sum)\n"
+                  << "  1. Stock/Sales Summary & 4-Sort Benchmark\n"
+                  << "  2. Sales Trends (Sliding Window & Prefix Sum)\n"
                   << "  0. Back\n";
         int ch = readInt("Choose: ");
         if (ch == 0) return;
@@ -129,11 +129,11 @@ int main() {
 
     while (true) {
         std::cout << "\n==================== MAIN MENU ===================\n"
-                  << "  1. Medicine Records & Search (UC-01..05)\n"
-                  << "  2. Stock & Expiry Control    (UC-06..08)\n"
-                  << "  3. Checkout, Advisor & Return(UC-09..12, UC-17)\n"
-                  << "  4. Suppliers & Restock Plan  (UC-13, 14, 18)\n"
-                  << "  5. Reports & Analytics       (UC-15, 16)\n"
+                  << "  1. Medicine Records & Search\n"
+                  << "  2. Stock & Expiry Control\n"
+                  << "  3. Checkout, Advisor & Returns\n"
+                  << "  4. Suppliers & Restock Plan\n"
+                  << "  5. Reports & Analytics\n"
                   << "  6. Quick Preview Loaded Data\n"
                   << "  7. Save & Exit\n"
                   << "  0. Exit Without Saving\n";
